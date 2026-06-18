@@ -1,0 +1,1803 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Predictor · Mundial 2026</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Familjen+Grotesk:wght@400;500;600;700&family=Spline+Sans+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --bg:#0a0b0d;
+    --panel:#101216;
+    --panel-2:#14171c;
+    --line:#23262d;
+    --line-soft:#1a1d22;
+    --txt:#e7e9ec;
+    --txt-dim:#878d96;
+    --txt-faint:#5b616b;
+    --accent:#d4ff4f;
+    --accent-deep:#c6f24e;
+    --accent-rgb:212,255,79;
+    --warm:#ff9e4d;
+    --warm-rgb:255,158,77;
+    --danger:#ff6b6b;
+    --mono:"Spline Sans Mono",ui-monospace,monospace;
+    --disp:"Bricolage Grotesque",sans-serif;
+    --ui:"Familjen Grotesk",sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg);
+    color:var(--txt);
+    font-family:var(--ui);
+    font-size:15px;
+    line-height:1.45;
+    min-height:100vh;
+    -webkit-font-smoothing:antialiased;
+    position:relative;
+    overflow-x:hidden;
+  }
+  /* depth: radial vignette + faint grain */
+  body::before{
+    content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
+    background:radial-gradient(120% 90% at 78% -10%, rgba(var(--accent-rgb),0.06), transparent 55%),
+               radial-gradient(100% 80% at 0% 110%, rgba(var(--warm-rgb),0.035), transparent 50%),
+               radial-gradient(140% 120% at 50% 50%, transparent 55%, rgba(0,0,0,0.55) 100%);
+  }
+  body::after{
+    content:"";position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.045;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  .mono{font-family:var(--mono);font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1}
+  .label{
+    font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--txt-dim);
+    font-weight:600;
+  }
+  .wrap{position:relative;z-index:1;max-width:1480px;margin:0 auto;padding:0 26px 64px}
+
+  /* ===== Header / command bar ===== */
+  header.bar{
+    display:flex;align-items:flex-end;justify-content:space-between;gap:24px;flex-wrap:wrap;
+    padding:26px 0 18px;border-bottom:1px solid var(--line);margin-bottom:0;
+  }
+  .brand h1{
+    font-family:var(--disp);font-weight:800;font-size:30px;line-height:1;margin:0;
+    letter-spacing:-.01em;
+  }
+  .brand h1 .dot{color:var(--accent)}
+  .cursor{display:inline-block;width:10px;height:.95em;background:var(--accent);
+    margin-left:4px;vertical-align:-2px;animation:blink 1.1s steps(1) infinite}
+  @keyframes blink{50%{opacity:0}}
+  .brand p{margin:7px 0 0;color:var(--txt-dim);font-size:13px;max-width:46ch}
+  .status{display:flex;align-items:center;gap:9px;font-size:11px;color:var(--txt-dim)}
+  .status .live{width:8px;height:8px;border-radius:50%;background:var(--accent);
+    box-shadow:0 0 0 0 rgba(var(--accent-rgb),.6);animation:pulse 2.2s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(var(--accent-rgb),.5)}70%{box-shadow:0 0 0 7px rgba(var(--accent-rgb),0)}100%{box-shadow:0 0 0 0 rgba(var(--accent-rgb),0)}}
+
+  /* ===== Layout grid: left rail + results ===== */
+  .layout{display:grid;grid-template-columns:340px 1fr;gap:0;align-items:start}
+  @media (max-width:980px){.layout{grid-template-columns:1fr}}
+
+  /* ===== Control rail ===== */
+  aside.rail{
+    border-right:1px solid var(--line);padding:24px 26px 24px 0;position:sticky;top:0;
+    align-self:start;
+  }
+  @media (max-width:980px){aside.rail{border-right:none;border-bottom:1px solid var(--line);
+    padding:24px 0;position:static}}
+  .field{margin-bottom:20px}
+  .field > .label{display:block;margin-bottom:8px}
+  .input,select{
+    width:100%;background:var(--panel);border:1px solid var(--line);color:var(--txt);
+    font-family:var(--mono);font-size:15px;padding:11px 12px;border-radius:7px;outline:none;
+    transition:border-color .15s, box-shadow .15s;
+  }
+  .input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(var(--accent-rgb),.12)}
+  .input::placeholder{color:var(--txt-faint)}
+
+  /* segmented host control */
+  .seg{display:flex;flex-direction:column;gap:6px}
+  .seg button{
+    text-align:left;background:var(--panel);border:1px solid var(--line);color:var(--txt-dim);
+    font-family:var(--ui);font-size:13px;font-weight:500;padding:10px 12px;border-radius:7px;
+    cursor:pointer;transition:.14s;display:flex;align-items:center;gap:9px;
+  }
+  .seg button:hover{border-color:#33373f;color:var(--txt)}
+  .seg button .pip{width:7px;height:7px;border-radius:50%;background:var(--line);flex:0 0 auto}
+  .seg button.on{border-color:var(--accent);color:var(--txt);background:rgba(var(--accent-rgb),.07)}
+  .seg button.on .pip{background:var(--accent)}
+
+  /* sliders */
+  .slider-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+  .slider-row .nm{font-size:13px;font-weight:600;color:var(--txt)}
+  .slider-row .val{font-family:var(--mono);font-size:14px;color:var(--accent);
+    min-width:54px;text-align:right;font-weight:600}
+  .slider-row .val.neg{color:var(--warm)}
+  input[type=range]{
+    -webkit-appearance:none;appearance:none;width:100%;height:4px;border-radius:3px;
+    background:linear-gradient(90deg,var(--line),#2c3038);outline:none;margin:4px 0 2px;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--accent);
+    cursor:pointer;border:2px solid var(--bg);box-shadow:0 0 0 1px var(--accent)}
+  input[type=range]::-moz-range-thumb{
+    width:14px;height:14px;border-radius:50%;background:var(--accent);cursor:pointer;
+    border:2px solid var(--bg)}
+  .hint{font-size:11.5px;color:var(--txt-faint);margin-top:4px;line-height:1.4}
+
+  /* ===== market odds inputs ===== */
+  .mkt-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+  .mkt-cell{display:flex;flex-direction:column;gap:6px;min-width:0}
+  .mkt-lbl{font-size:10px;color:var(--txt-dim);font-weight:600;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mkt-in{padding:9px 9px;font-size:14px;text-align:center}
+  .mkt-in::-webkit-outer-spin-button,.mkt-in::-webkit-inner-spin-button{
+    -webkit-appearance:none;margin:0}
+  .mkt-in{-moz-appearance:textfield}
+  .mkt-sub{display:block;font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;
+    color:var(--txt-faint);font-weight:600;margin-bottom:8px}
+  select.mkt-in{padding:9px 9px;font-size:14px;text-align:center}
+
+  /* ===== per-side "ajustar por jugadores" toggle ===== */
+  .ptoggle{margin-top:12px}
+  .ptoggle .trow{
+    display:flex;align-items:center;gap:10px;cursor:pointer;user-select:none;
+  }
+  .ptoggle .sw{
+    flex:0 0 auto;width:34px;height:19px;border-radius:11px;position:relative;
+    background:var(--panel-2);border:1px solid var(--line);transition:.15s;
+  }
+  .ptoggle .sw::after{
+    content:"";position:absolute;top:2px;left:2px;width:13px;height:13px;border-radius:50%;
+    background:var(--txt-faint);transition:.15s;
+  }
+  .ptoggle input{position:absolute;opacity:0;width:0;height:0;margin:0}
+  .ptoggle input:checked + .sw{background:rgba(var(--accent-rgb),.22);border-color:var(--accent)}
+  .ptoggle input:checked + .sw::after{transform:translateX(15px);background:var(--accent)}
+  .ptoggle input:focus-visible + .sw{box-shadow:0 0 0 3px rgba(var(--accent-rgb),.18)}
+  .ptoggle .tlbl{font-size:13px;font-weight:600;color:var(--txt-dim);transition:color .15s}
+  .ptoggle input:checked ~ .tlbl{color:var(--txt)}
+
+  /* ===== absent-players checklist ===== */
+  .absent{margin-top:10px}
+  .absent .ahd{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:8px}
+  .absent .ahd .label{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .absent .ared{font-family:var(--mono);font-size:11px;font-weight:600;color:var(--warm);
+    flex:0 0 auto;white-space:nowrap}
+  .absent .ared.full{color:var(--txt-faint)}
+  .alist{border:1px solid var(--line);border-radius:8px;background:var(--panel);overflow:hidden}
+  .alist .arow{
+    display:flex;align-items:center;gap:9px;padding:8px 11px;cursor:pointer;
+    border-bottom:1px solid var(--line-soft);transition:background .12s;
+  }
+  .alist .arow:last-child{border-bottom:none}
+  .alist .arow:hover{background:var(--panel-2)}
+  .alist .arow input{flex:0 0 auto;width:14px;height:14px;accent-color:var(--warm);
+    margin:0;cursor:pointer}
+  .alist .arow .pn{flex:1;min-width:0;font-size:13px;color:var(--txt);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:color .12s}
+  .alist .arow .ps{font-family:var(--mono);font-size:12px;color:var(--txt-dim);
+    flex:0 0 auto;font-variant-numeric:tabular-nums}
+  .alist .arow.out{background:rgba(var(--warm-rgb),.07)}
+  .alist .arow.out .pn{color:var(--warm);text-decoration:line-through;text-decoration-color:rgba(var(--warm-rgb),.55)}
+  .alist .arow.out .ps{color:var(--warm)}
+  .anote{font-size:11.5px;color:var(--txt-faint);padding:9px 2px;line-height:1.4}
+
+  /* ===== squad / lineup picker ===== */
+  .squad{margin-top:10px}
+  .squad .shd{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:8px}
+  .squad .shd .label{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .squad .scount{font-family:var(--mono);font-size:11px;font-weight:600;color:var(--txt-dim);
+    flex:0 0 auto;white-space:nowrap}
+  .squad .scount.bad{color:var(--warm)}
+  .squad .sred{font-family:var(--mono);font-size:11px;font-weight:600;color:var(--warm);
+    margin-bottom:8px}
+  .squad .sred.full{color:var(--txt-faint)}
+  .slist{border:1px solid var(--line);border-radius:8px;background:var(--panel);
+    overflow:hidden auto;max-height:300px}
+  .slist .sgrp{font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--txt-faint);
+    font-weight:600;padding:8px 11px 5px;background:var(--panel-2);
+    border-bottom:1px solid var(--line-soft);position:sticky;top:0;z-index:1}
+  .slist .srow{
+    display:flex;align-items:center;gap:9px;padding:7px 11px;cursor:pointer;
+    border-bottom:1px solid var(--line-soft);transition:background .12s;
+  }
+  .slist .srow:last-child{border-bottom:none}
+  .slist .srow:hover{background:var(--panel-2)}
+  .slist .srow input{flex:0 0 auto;width:14px;height:14px;accent-color:var(--accent);
+    margin:0;cursor:pointer}
+  .slist .srow .pn{flex:1;min-width:0;font-size:13px;color:var(--txt-faint);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:color .12s}
+  .slist .srow .pos{font-family:var(--mono);font-size:10px;color:var(--txt-faint);
+    flex:0 0 auto;letter-spacing:.04em;opacity:.7}
+  .slist .srow .pv{font-family:var(--mono);font-size:12px;color:var(--txt-dim);
+    flex:0 0 auto;font-variant-numeric:tabular-nums;min-width:50px;text-align:right}
+  .slist .srow.on{background:rgba(var(--accent-rgb),.07)}
+  .slist .srow.on .pn{color:var(--txt);font-weight:500}
+  .slist .srow.on .pv{color:var(--accent)}
+  .snote{font-size:11.5px;color:var(--txt-faint);padding:9px 2px;line-height:1.4}
+
+  .btn{
+    width:100%;margin-top:8px;background:var(--accent);color:#0a0b0d;border:none;
+    font-family:var(--disp);font-weight:800;font-size:15px;letter-spacing:.01em;
+    padding:14px;border-radius:8px;cursor:pointer;transition:.14s;
+    display:flex;align-items:center;justify-content:center;gap:10px;
+  }
+  .btn:hover{background:#e2ff6e;transform:translateY(-1px)}
+  .btn:active{transform:translateY(0)}
+  .btn:disabled{opacity:.55;cursor:wait;transform:none}
+  .spin{width:15px;height:15px;border:2px solid rgba(10,11,13,.35);border-top-color:#0a0b0d;
+    border-radius:50%;animation:rot .7s linear infinite;display:none}
+  .btn.loading .spin{display:inline-block}
+  @keyframes rot{to{transform:rotate(360deg)}}
+
+  .err{display:none;margin-top:14px;padding:11px 13px;border-radius:7px;
+    border:1px solid rgba(255,107,107,.4);background:rgba(255,107,107,.08);
+    color:#ffb4b4;font-size:13px}
+  .err.show{display:block}
+
+  /* ===== Results ===== */
+  main.results{padding:24px 0 24px 26px;min-width:0}
+  @media (max-width:980px){main.results{padding:24px 0}}
+  #empty{color:var(--txt-faint);font-size:14px;padding:60px 10px;text-align:center;
+    border:1px dashed var(--line);border-radius:10px}
+  #empty .big{font-family:var(--disp);font-weight:800;font-size:22px;color:var(--txt-dim);
+    display:block;margin-bottom:6px}
+  #out{display:none}
+  #out.show{display:block}
+
+  .block{margin-bottom:26px;opacity:0;transform:translateY(10px);
+    animation:rise .5s cubic-bezier(.2,.7,.2,1) forwards}
+  @keyframes rise{to{opacity:1;transform:none}}
+  .block-hd{display:flex;align-items:baseline;gap:12px;margin-bottom:13px}
+  .block-hd .label{flex:0 0 auto}
+  .block-hd .rule{flex:1;height:1px;background:var(--line)}
+
+  /* lambdas big display */
+  .lam{display:flex;align-items:center;justify-content:center;gap:22px;
+    padding:18px 0;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+  .lam .side{flex:1;text-align:center;min-width:0}
+  .lam .side .t{font-size:13px;color:var(--txt-dim);font-weight:600;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:4px}
+  .lam .side .g{font-family:var(--mono);font-size:46px;font-weight:600;line-height:1;
+    color:var(--accent)}
+  .lam .vs{font-family:var(--disp);font-weight:800;color:var(--txt-faint);font-size:20px}
+
+  /* 1x2 centerpiece */
+  .x2{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  @media (max-width:620px){.x2{grid-template-columns:1fr}}
+  .x2 .card{
+    border:1px solid var(--line);border-radius:11px;padding:18px 16px;background:var(--panel);
+    position:relative;overflow:hidden;transition:.16s;
+  }
+  .x2 .card:hover{border-color:#33373f;transform:translateY(-2px)}
+  .x2 .card.lead{border-color:rgba(var(--accent-rgb),.55);
+    background:linear-gradient(180deg,rgba(var(--accent-rgb),.06),var(--panel))}
+  .x2 .card .cap{font-size:12px;color:var(--txt-dim);font-weight:600;margin-bottom:10px;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .x2 .card .pct{font-family:var(--mono);font-size:42px;font-weight:600;line-height:1;
+    letter-spacing:-.02em}
+  .x2 .card.lead .pct{color:var(--accent)}
+  .x2 .card .pct .u{font-size:18px;color:var(--txt-dim)}
+  .x2 .odds{display:flex;gap:10px;margin-top:15px;padding-top:13px;border-top:1px solid var(--line-soft)}
+  .x2 .odds .o{flex:1}
+  .x2 .odds .o .k{font-size:9.5px;letter-spacing:.13em;text-transform:uppercase;color:var(--txt-faint);
+    display:block;margin-bottom:3px}
+  .x2 .odds .o .v{font-family:var(--mono);font-size:19px;font-weight:600}
+  .x2 .odds .o.fair .v{color:var(--txt)}
+  .x2 .odds .o.comm .v{color:var(--warm)}
+
+  /* ===== market & value ===== */
+  table.mkt{width:100%;border-collapse:collapse;border:1px solid var(--line);border-radius:10px;
+    overflow:hidden}
+  table.mkt th,table.mkt td{padding:11px 14px;text-align:right;border-bottom:1px solid var(--line-soft);
+    font-family:var(--mono);font-size:15px}
+  table.mkt th{font-family:var(--ui);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--txt-dim);font-weight:600;background:var(--panel-2);text-align:right}
+  table.mkt th:first-child,table.mkt td:first-child{text-align:left;color:var(--txt)}
+  table.mkt tr:last-child td{border-bottom:none}
+  table.mkt tbody tr{background:var(--panel)}
+  table.mkt tbody tr:hover{background:var(--panel-2)}
+  table.mkt td.val{font-weight:600}
+  table.mkt td.val.pos{color:var(--accent)}
+  table.mkt td.val.neg{color:var(--warm)}
+  table.mkt td.val.big{text-shadow:0 0 14px rgba(var(--accent-rgb),.35)}
+  table.mkt td.val.big.neg{text-shadow:0 0 14px rgba(var(--warm-rgb),.35)}
+  table.mkt tr.big{box-shadow:inset 2px 0 0 currentColor}
+  .mkt-odds{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:14px}
+  .mkt-odds .stat .v{font-size:22px}
+  .mkt-odds .stat .v.comm{color:var(--warm)}
+  .mkt-note{font-size:11.5px;color:var(--txt-faint);margin-top:12px;line-height:1.4}
+
+  /* ===== value rows (¿conviene apostar?) ===== */
+  .vrow{display:grid;grid-template-columns:1.4fr repeat(3,1fr) 1.1fr 1.3fr;gap:12px;
+    align-items:center;border:1px solid var(--line);border-radius:10px;padding:13px 15px;
+    background:var(--panel);margin-bottom:10px;transition:.16s}
+  .vrow:hover{border-color:#33373f}
+  .vrow.best{border-color:rgba(var(--accent-rgb),.55);
+    background:linear-gradient(180deg,rgba(var(--accent-rgb),.07),var(--panel));
+    box-shadow:0 0 22px rgba(var(--accent-rgb),.12)}
+  @media (max-width:760px){.vrow{grid-template-columns:1fr 1fr;row-gap:10px}}
+  .vrow .vc{min-width:0}
+  .vrow .vk{font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--txt-faint);
+    display:block;margin-bottom:3px}
+  .vrow .vname{font-size:14px;font-weight:600;color:var(--txt);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .vrow .vname .vmkt{display:block;font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;
+    color:var(--txt-faint);font-weight:600;margin-top:2px}
+  .vrow .vv{font-family:var(--mono);font-size:16px;font-weight:600;color:var(--txt)}
+  .vrow .vedge{font-family:var(--mono);font-size:17px;font-weight:600}
+  .vrow .vedge.pos{color:var(--accent)}
+  .vrow .vedge.neg{color:var(--warm)}
+  .pill{display:inline-block;font-family:var(--ui);font-size:11px;font-weight:700;
+    letter-spacing:.04em;padding:5px 10px;border-radius:999px;white-space:nowrap}
+  .pill.go{color:#0a0b0d;background:var(--accent)}
+  .pill.pass{color:var(--txt-dim);background:var(--panel-2);border:1px solid var(--line)}
+  .vrow .vstake{font-family:var(--mono);font-size:15px;font-weight:600;color:var(--txt)}
+  .vrow .vstake .money{display:block;font-size:12px;color:var(--accent);font-weight:600;margin-top:1px}
+  .vrow.best .vstake .money{color:var(--accent)}
+  .vnote-calm{font-size:13px;color:var(--txt-dim);padding:16px;border:1px dashed var(--line);
+    border-radius:10px;text-align:center}
+
+  /* small stat grids (DC, BTTS) */
+  .trio{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  .duo{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+  .stat{border:1px solid var(--line);border-radius:9px;padding:14px 15px;background:var(--panel)}
+  .stat .k{font-size:11px;color:var(--txt-dim);font-weight:600;margin-bottom:7px;
+    letter-spacing:.02em}
+  .stat .v{font-family:var(--mono);font-size:28px;font-weight:600}
+  .stat .v .u{font-size:14px;color:var(--txt-dim)}
+
+  /* over/under table */
+  table.ou{width:100%;border-collapse:collapse;border:1px solid var(--line);border-radius:10px;
+    overflow:hidden}
+  table.ou th,table.ou td{padding:11px 14px;text-align:right;border-bottom:1px solid var(--line-soft);
+    font-family:var(--mono);font-size:15px}
+  table.ou th{font-family:var(--ui);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--txt-dim);font-weight:600;background:var(--panel-2);text-align:right}
+  table.ou th:first-child,table.ou td:first-child{text-align:left;color:var(--txt)}
+  table.ou tr:last-child td{border-bottom:none}
+  table.ou tbody tr{background:var(--panel)}
+  table.ou tbody tr:hover{background:var(--panel-2)}
+  .barcell{position:relative}
+  .barcell .b{position:absolute;left:0;top:0;bottom:0;background:rgba(var(--accent-rgb),.12);z-index:0}
+  .barcell span{position:relative;z-index:1}
+
+  /* team totals (goles por equipo) */
+  .tt-help{font-size:11.5px;color:var(--txt-faint);margin:-4px 0 13px;line-height:1.4}
+  .tt-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+  @media (max-width:620px){.tt-grid{grid-template-columns:1fr}}
+  .tt-side{min-width:0}
+  .tt-team{font-size:13px;font-weight:600;color:var(--txt);margin-bottom:8px;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  /* correct scores */
+  .scores{display:flex;flex-direction:column;gap:9px}
+  .scores .row{display:grid;grid-template-columns:64px 1fr 62px;align-items:center;gap:14px}
+  .scores .row .sc{font-family:var(--mono);font-size:18px;font-weight:600}
+  .scores .row .track{height:9px;background:var(--panel-2);border:1px solid var(--line-soft);
+    border-radius:5px;overflow:hidden}
+  .scores .row .fill{height:100%;background:linear-gradient(90deg,var(--accent-deep),var(--accent));
+    border-radius:5px 0 0 5px}
+  .scores .row .p{font-family:var(--mono);font-size:14px;text-align:right;color:var(--txt-dim)}
+  .scores .row.lead .sc{color:var(--accent)}
+  .scores .row.lead .p{color:var(--accent)}
+
+  /* matrix heatmap */
+  .matrix-wrap{border:1px solid var(--line);border-radius:11px;padding:18px;background:var(--panel);
+    overflow-x:auto}
+  .mx-axis-x{font-size:11px;color:var(--txt-dim);text-align:center;margin:0 0 10px 0;font-weight:600}
+  .mx-axis-x b{color:var(--accent);font-weight:700}
+  .mx-layout{display:flex;gap:10px;align-items:stretch}
+  .mx-axis-y{writing-mode:vertical-rl;transform:rotate(180deg);font-size:11px;color:var(--txt-dim);
+    text-align:center;font-weight:600;display:flex;align-items:center;justify-content:center;
+    padding:18px 0}
+  .mx-axis-y b{color:var(--accent);font-weight:700}
+  table.mx{border-collapse:separate;border-spacing:3px;margin:0 auto}
+  table.mx td,table.mx th{width:42px;height:34px;text-align:center;vertical-align:middle}
+  table.mx th{font-family:var(--mono);font-size:11px;color:var(--txt-faint);font-weight:500;
+    height:22px;width:42px}
+  table.mx .corner{width:22px}
+  table.mx th.rh{width:22px}
+  table.mx td.cell{font-family:var(--mono);font-size:11px;border-radius:5px;
+    color:rgba(231,233,236,.92);transition:transform .1s, filter .1s;cursor:default;
+    position:relative}
+  table.mx td.cell:hover{transform:scale(1.18);filter:brightness(1.25);z-index:5}
+  table.mx td.cell.dim{color:rgba(135,141,150,.35)}
+  table.mx td.cell.peak{outline:2px solid var(--accent);outline-offset:-1px;
+    box-shadow:0 0 12px rgba(var(--accent-rgb),.35)}
+  .mx-legend{display:flex;align-items:center;gap:10px;justify-content:flex-end;margin-top:12px;
+    font-size:10.5px;color:var(--txt-faint);letter-spacing:.06em}
+  .mx-legend .grad{width:120px;height:8px;border-radius:4px;
+    background:linear-gradient(90deg,#15181d,rgba(var(--accent-rgb),.45),var(--accent))}
+
+  /* tooltip */
+  #tip{position:fixed;z-index:50;pointer-events:none;background:#000;border:1px solid var(--accent);
+    border-radius:6px;padding:6px 9px;font-family:var(--mono);font-size:12px;color:var(--txt);
+    opacity:0;transition:opacity .1s;white-space:nowrap;
+    box-shadow:0 4px 20px rgba(0,0,0,.6)}
+  #tip.show{opacity:1}
+  #tip .sc{color:var(--accent);font-weight:700}
+
+  footer{margin-top:8px;padding-top:18px;border-top:1px solid var(--line);
+    font-size:11px;color:var(--txt-faint);display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+
+  /* ===== Data freshness + refresh button ===== */
+  .status-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .btn-refresh{
+    background:transparent;border:1px solid var(--line);color:var(--txt-dim);
+    font-family:var(--mono);font-size:11px;font-weight:500;padding:5px 10px;
+    border-radius:6px;cursor:pointer;transition:.14s;white-space:nowrap;
+    line-height:1.2;
+  }
+  .btn-refresh:hover:not(:disabled){border-color:#33373f;color:var(--txt);background:var(--panel)}
+  .btn-refresh:disabled{opacity:.5;cursor:wait}
+  .refresh-note{font-size:10.5px;color:var(--txt-faint);font-style:italic;margin-top:4px}
+  .refresh-err{font-size:10.5px;color:var(--danger);margin-top:4px}
+  @keyframes pulse-once{
+    0%{box-shadow:0 0 0 0 rgba(var(--accent-rgb),.9)}
+    50%{box-shadow:0 0 0 8px rgba(var(--accent-rgb),0)}
+    100%{box-shadow:0 0 0 0 rgba(var(--accent-rgb),0)}
+  }
+  .live.flash{animation:pulse-once .6s ease-out 3}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="bar">
+    <div class="brand">
+      <h1>PREDICTOR <span class="dot">·</span> MUNDIAL 2026<span class="cursor"></span></h1>
+      <p>Encuentra valor en tus apuestas · probabilidades del modelo vs las cuotas que te ofrecen. Modelo Dixon-Coles sobre fuerzas de equipo.</p>
+    </div>
+    <div class="status" style="flex-direction:column;align-items:flex-end;gap:5px">
+      <div class="status-row">
+        <span class="live" id="statusDot"></span>
+        <span id="statusTxt">datos: cargando…</span>
+        <button class="btn-refresh" id="btnRefresh" type="button">↻ Actualizar datos</button>
+      </div>
+      <div id="refreshNote" class="refresh-note" style="display:none"></div>
+      <div id="refreshErr" class="refresh-err" style="display:none"></div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <!-- ===== CONTROL RAIL ===== -->
+    <aside class="rail">
+      <div class="field">
+        <span class="label">Equipo A</span>
+        <input class="input" id="teamA" list="teamList" placeholder="Buscar equipo…" autocomplete="off" />
+      </div>
+      <div class="field">
+        <span class="label">Equipo B</span>
+        <input class="input" id="teamB" list="teamList" placeholder="Buscar equipo…" autocomplete="off" />
+      </div>
+      <datalist id="teamList"></datalist>
+
+      <div class="field">
+        <span class="label">Localía</span>
+        <div class="seg" id="hostSeg">
+          <button type="button" data-host="none" class="on"><span class="pip"></span><span class="lbl">Cancha neutral</span></button>
+          <button type="button" data-host="a"><span class="pip"></span><span class="lbl">Equipo A de local</span></button>
+          <button type="button" data-host="b"><span class="pip"></span><span class="lbl">Equipo B de local</span></button>
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="label">Ajuste de fuerza · Equipo A</span>
+        <div class="slider-row"><span class="nm" id="nmA">Equipo A</span><span class="val" id="valA">+0.00</span></div>
+        <input type="range" id="adjA" min="-0.5" max="0.5" step="0.05" value="0" />
+        <p class="hint">Palanca manual. Compensa bajas, lesiones o jugadores ausentes (el modelo no conoce las alineaciones). Negativo = debilita.</p>
+        <div class="ptoggle">
+          <label class="trow">
+            <input type="checkbox" id="lineupA" />
+            <span class="sw"></span>
+            <span class="tlbl">Ajustar por jugadores</span>
+          </label>
+          <p class="hint">Apagado: se guía por los pesos del modelo (rendimiento histórico). Encendido: define el once o marca ausencias.</p>
+        </div>
+        <div class="absent" id="absentA" style="display:none">
+          <div class="ahd"><span class="label" id="absLabA">Jugadores ausentes</span><span class="ared full" id="aredA">completo</span></div>
+          <div id="absBodyA"></div>
+        </div>
+        <div class="squad" id="squadA" style="display:none">
+          <div class="shd"><span class="label" id="sqLabA">Plantel</span><span class="scount" id="sqCountA">0 en cancha</span></div>
+          <div class="sred full" id="sqRedA">once completo</div>
+          <div id="sqBodyA"></div>
+        </div>
+      </div>
+      <div class="field">
+        <span class="label">Ajuste de fuerza · Equipo B</span>
+        <div class="slider-row"><span class="nm" id="nmB">Equipo B</span><span class="val" id="valB">+0.00</span></div>
+        <input type="range" id="adjB" min="-0.5" max="0.5" step="0.05" value="0" />
+        <p class="hint">Mismo criterio para el Equipo B.</p>
+        <div class="ptoggle">
+          <label class="trow">
+            <input type="checkbox" id="lineupB" />
+            <span class="sw"></span>
+            <span class="tlbl">Ajustar por jugadores</span>
+          </label>
+          <p class="hint">Apagado: se guía por los pesos del modelo (rendimiento histórico). Encendido: define el once o marca ausencias.</p>
+        </div>
+        <div class="absent" id="absentB" style="display:none">
+          <div class="ahd"><span class="label" id="absLabB">Jugadores ausentes</span><span class="ared full" id="aredB">completo</span></div>
+          <div id="absBodyB"></div>
+        </div>
+        <div class="squad" id="squadB" style="display:none">
+          <div class="shd"><span class="label" id="sqLabB">Plantel</span><span class="scount" id="sqCountB">0 en cancha</span></div>
+          <div class="sred full" id="sqRedB">once completo</div>
+          <div id="sqBodyB"></div>
+        </div>
+      </div>
+
+      <div class="field" id="marketField">
+        <span class="label">Cuotas que te ofrecen</span>
+        <p class="hint" style="margin-top:0;margin-bottom:12px">Mete la cuota que te ofrece la casa. Te digo si hay valor y cuánto apostar.</p>
+
+        <span class="mkt-sub">1X2 · resultado</span>
+        <div class="mkt-grid">
+          <div class="mkt-cell">
+            <span class="mkt-lbl" id="mktLabHome">Equipo A</span>
+            <input class="input mkt-in" id="mktHome" type="number" step="0.01" min="1.01" placeholder="cuota" autocomplete="off" />
+          </div>
+          <div class="mkt-cell">
+            <span class="mkt-lbl">Empate</span>
+            <input class="input mkt-in" id="mktDraw" type="number" step="0.01" min="1.01" placeholder="cuota" autocomplete="off" />
+          </div>
+          <div class="mkt-cell">
+            <span class="mkt-lbl" id="mktLabAway">Equipo B</span>
+            <input class="input mkt-in" id="mktAway" type="number" step="0.01" min="1.01" placeholder="cuota" autocomplete="off" />
+          </div>
+        </div>
+
+        <span class="mkt-sub" style="margin-top:16px">Over / Under</span>
+        <div class="mkt-grid">
+          <div class="mkt-cell">
+            <span class="mkt-lbl">Línea</span>
+            <select id="ouLine" class="mkt-in">
+              <option value="0.5">0.5</option>
+              <option value="1.5">1.5</option>
+              <option value="2.5" selected>2.5</option>
+              <option value="3.5">3.5</option>
+            </select>
+          </div>
+          <div class="mkt-cell">
+            <span class="mkt-lbl" id="mktLabOver">Over 2.5</span>
+            <input class="input mkt-in" id="mktOver" type="number" step="0.01" min="1.01" placeholder="cuota" autocomplete="off" />
+          </div>
+          <div class="mkt-cell">
+            <span class="mkt-lbl" id="mktLabUnder">Under 2.5</span>
+            <input class="input mkt-in" id="mktUnder" type="number" step="0.01" min="1.01" placeholder="cuota" autocomplete="off" />
+          </div>
+        </div>
+
+        <span class="mkt-sub" style="margin-top:16px">Ambos marcan · BTTS</span>
+        <div class="mkt-grid" style="grid-template-columns:repeat(2,1fr)">
+          <div class="mkt-cell">
+            <span class="mkt-lbl">Sí</span>
+            <input class="input mkt-in" id="mktBttsYes" type="number" step="0.01" min="1.01" placeholder="cuota" autocomplete="off" />
+          </div>
+          <div class="mkt-cell">
+            <span class="mkt-lbl">No</span>
+            <input class="input mkt-in" id="mktBttsNo" type="number" step="0.01" min="1.01" placeholder="cuota" autocomplete="off" />
+          </div>
+        </div>
+
+        <span class="mkt-sub" style="margin-top:16px">Bankroll y stake</span>
+        <input class="input mkt-in" id="bankroll" type="number" step="1" min="0" placeholder="Bankroll (S/) — opcional" autocomplete="off" style="text-align:left" />
+        <div class="ptoggle" style="margin-top:12px">
+          <label class="trow">
+            <input type="checkbox" id="halfKelly" checked />
+            <span class="sw"></span>
+            <span class="tlbl">Media Kelly (recomendado)</span>
+          </label>
+          <p class="hint">Apagado: Kelly completo (apuesta más agresiva, más riesgo).</p>
+        </div>
+      </div>
+
+      <button class="btn" id="go"><span class="spin"></span><span id="goTxt">Calcular probabilidades</span></button>
+      <div class="err" id="err"></div>
+    </aside>
+
+    <!-- ===== RESULTS ===== -->
+    <main class="results">
+      <div id="empty">
+        <span class="big">Sin cálculo todavía</span>
+        Elegí dos equipos y presioná <b>Calcular probabilidades</b> para ver el reporte completo y dónde hay valor en las cuotas.
+      </div>
+
+      <div id="out">
+        <!-- lambdas -->
+        <section class="block" style="animation-delay:.00s">
+          <div class="block-hd"><span class="label">Goles esperados · λ</span><span class="rule"></span></div>
+          <div class="lam">
+            <div class="side"><div class="t" id="lamNameA">—</div><div class="g mono" id="lamA">0.00</div></div>
+            <div class="vs">—</div>
+            <div class="side"><div class="t" id="lamNameB">—</div><div class="g mono" id="lamB">0.00</div></div>
+          </div>
+        </section>
+
+        <!-- 1x2 centerpiece -->
+        <section class="block" style="animation-delay:.06s">
+          <div class="block-hd"><span class="label">1X2 · Resultado del partido</span><span class="rule"></span></div>
+          <div class="x2">
+            <div class="card" id="cHome">
+              <div class="cap" id="capHome">Gana A</div>
+              <div class="pct mono"><span id="pHome">0</span><span class="u">%</span></div>
+              <div class="odds">
+                <div class="o fair"><span class="k">Tu cuota mínima</span><span class="v mono" id="ofHome">—</span></div>
+              </div>
+            </div>
+            <div class="card" id="cDraw">
+              <div class="cap">Empate</div>
+              <div class="pct mono"><span id="pDraw">0</span><span class="u">%</span></div>
+              <div class="odds">
+                <div class="o fair"><span class="k">Tu cuota mínima</span><span class="v mono" id="ofDraw">—</span></div>
+              </div>
+            </div>
+            <div class="card" id="cAway">
+              <div class="cap" id="capAway">Gana B</div>
+              <div class="pct mono"><span id="pAway">0</span><span class="u">%</span></div>
+              <div class="odds">
+                <div class="o fair"><span class="k">Tu cuota mínima</span><span class="v mono" id="ofAway">—</span></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- value tool: ¿conviene apostar? -->
+        <section class="block" id="mktBlock" style="animation-delay:.09s;display:none">
+          <div class="block-hd"><span class="label">¿Conviene apostar? · Valor</span><span class="rule"></span></div>
+          <div id="valueRows"></div>
+          <div class="mkt-note" id="valueNote"></div>
+        </section>
+
+        <!-- double chance + btts row -->
+        <section class="block" style="animation-delay:.12s">
+          <div class="block-hd"><span class="label">Doble oportunidad</span><span class="rule"></span></div>
+          <div class="trio">
+            <div class="stat"><div class="k" id="dcLab1">1X · A o empate</div><div class="v mono"><span id="dc1X">0</span><span class="u">%</span></div></div>
+            <div class="stat"><div class="k">12 · sin empate</div><div class="v mono"><span id="dc12">0</span><span class="u">%</span></div></div>
+            <div class="stat"><div class="k" id="dcLab3">X2 · empate o B</div><div class="v mono"><span id="dcX2">0</span><span class="u">%</span></div></div>
+          </div>
+        </section>
+
+        <section class="block" style="animation-delay:.18s">
+          <div class="block-hd"><span class="label">Ambos marcan · BTTS</span><span class="rule"></span></div>
+          <div class="duo">
+            <div class="stat"><div class="k">Sí — ambos anotan</div><div class="v mono"><span id="bYes">0</span><span class="u">%</span></div></div>
+            <div class="stat"><div class="k">No</div><div class="v mono"><span id="bNo">0</span><span class="u">%</span></div></div>
+          </div>
+        </section>
+
+        <!-- over/under -->
+        <section class="block" style="animation-delay:.24s">
+          <div class="block-hd"><span class="label">Over / Under · goles totales</span><span class="rule"></span></div>
+          <table class="ou">
+            <thead><tr><th>Línea</th><th>Over</th><th>Under</th><th id="ouPushHd" style="display:none">Push</th></tr></thead>
+            <tbody id="ouBody"></tbody>
+          </table>
+        </section>
+
+        <!-- goles por equipo -->
+        <section class="block" style="animation-delay:.27s">
+          <div class="block-hd"><span class="label">Goles por equipo</span><span class="rule"></span></div>
+          <p class="tt-help">Cuántos goles marca cada selección.</p>
+          <div class="tt-grid">
+            <div class="tt-side">
+              <div class="tt-team" id="ttNameA">—</div>
+              <table class="ou">
+                <thead><tr><th>Línea</th><th>Más de</th><th>Menos de</th><th class="ttPushHd" style="display:none">Push</th></tr></thead>
+                <tbody id="ttBodyA"></tbody>
+              </table>
+            </div>
+            <div class="tt-side">
+              <div class="tt-team" id="ttNameB">—</div>
+              <table class="ou">
+                <thead><tr><th>Línea</th><th>Más de</th><th>Menos de</th><th class="ttPushHd" style="display:none">Push</th></tr></thead>
+                <tbody id="ttBodyB"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- cantidad de goles -->
+        <section class="block" style="animation-delay:.30s">
+          <div class="block-hd"><span class="label">Cantidad de goles</span><span class="rule"></span></div>
+          <p class="tt-help">Probabilidad de que el partido termine con exactamente N goles en total.</p>
+          <div class="scores" id="exactTotal"></div>
+        </section>
+
+        <!-- goles par / impar -->
+        <section class="block" style="animation-delay:.33s">
+          <div class="block-hd"><span class="label">Goles par / impar</span><span class="rule"></span></div>
+          <div class="duo">
+            <div class="stat"><div class="k">Par — 0, 2, 4…</div><div class="v mono"><span id="oeEven">0</span><span class="u">%</span></div></div>
+            <div class="stat"><div class="k">Impar — 1, 3, 5…</div><div class="v mono"><span id="oeOdd">0</span><span class="u">%</span></div></div>
+          </div>
+        </section>
+
+        <!-- correct scores -->
+        <section class="block" style="animation-delay:.36s">
+          <div class="block-hd"><span class="label">Marcadores más probables</span><span class="rule"></span></div>
+          <div class="scores" id="scores"></div>
+        </section>
+
+        <!-- matrix -->
+        <section class="block" style="animation-delay:.42s">
+          <div class="block-hd"><span class="label">Matriz de marcadores</span><span class="rule"></span></div>
+          <div class="matrix-wrap">
+            <div class="mx-axis-x">columnas → goles de <b id="mxColTeam">B</b></div>
+            <div class="mx-layout">
+              <div class="mx-axis-y">filas ↓ goles de <b id="mxRowTeam">A</b></div>
+              <div id="mxTable" style="flex:1"></div>
+            </div>
+            <div class="mx-legend"><span>menos probable</span><span class="grad"></span><span>más probable</span></div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <footer>
+    <span>Predictor · Mundial 2026 — busca valor en las cuotas que te ofrecen.</span>
+    <span class="mono">Dixon-Coles · valor esperado y Kelly</span>
+  </footer>
+</div>
+
+<div id="tip"></div>
+
+<script>
+"use strict";
+(function(){
+  // ---------- helpers ----------
+  var $ = function(id){ return document.getElementById(id); };
+  function pct(x){ // fraction 0..1 -> "34.0"
+    if(typeof x !== "number" || !isFinite(x)) return "—";
+    return (x*100).toFixed(1);
+  }
+  function pctInt(x){ return (typeof x==="number"&&isFinite(x)) ? Math.round(x*100) : "—"; }
+  function odd(x){ // decimal odds, finite-safe
+    if(typeof x !== "number" || !isFinite(x) || x > 999) return "&gt;99";
+    if(x <= 0) return "—";
+    return x.toFixed(2);
+  }
+  function num2(x){ return (typeof x==="number"&&isFinite(x)) ? x.toFixed(2) : "—"; }
+  function fmtEur(v){ // market value -> €150.0M / €8.5M / €700K / €0
+    if(typeof v !== "number" || !isFinite(v) || v <= 0) return "€0";
+    if(v >= 1e6) return "€" + (v/1e6).toFixed(1) + "M";
+    if(v >= 1e3) return "€" + Math.round(v/1e3) + "K";
+    return "€" + Math.round(v);
+  }
+  function esc(s){ return String(s).replace(/[&<>"]/g, function(c){
+    return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]; }); }
+
+  // ---------- state ----------
+  var TEAMS = [];
+  var hostMode = "none"; // none | a | b
+  // absent-players: per-team loaded team name + set of checked (absent) names
+  var absent = {
+    a: { team:null, out:{}, token:0 },
+    b: { team:null, out:{}, token:0 }
+  };
+  // squad/lineup: per-side. active=true when a squad panel is shown (replaces
+  // the scorers checklist). `on` is the set of names currently "en cancha".
+  var squad = {
+    a: { team:null, active:false, players:[], on:{}, token:0 },
+    b: { team:null, active:false, players:[], on:{}, token:0 }
+  };
+  // per-side opt-in: when false the prediction is guided only by the model's
+  // data-driven team strength (no lineup_*/out_* sent). Default OFF.
+  var lineupEnabled = { a:false, b:false };
+
+  // ---------- elements ----------
+  var teamA=$("teamA"), teamB=$("teamB"), goBtn=$("go"), errBox=$("err");
+  var adjA=$("adjA"), adjB=$("adjB"), valA=$("valA"), valB=$("valB");
+  var mktHome=$("mktHome"), mktDraw=$("mktDraw"), mktAway=$("mktAway");
+  var ouLine=$("ouLine"), mktOver=$("mktOver"), mktUnder=$("mktUnder");
+  var mktBttsYes=$("mktBttsYes"), mktBttsNo=$("mktBttsNo");
+  var bankroll=$("bankroll"), halfKelly=$("halfKelly");
+
+  // ---------- teams loading ----------
+  function loadTeams(){
+    fetch("/api/teams").then(function(r){ return r.json(); }).then(function(d){
+      TEAMS = (d && d.teams) ? d.teams : [];
+      var dl = $("teamList");
+      dl.innerHTML = TEAMS.map(function(t){ return "<option value=\""+esc(t)+"\"></option>"; }).join("");
+      // defaults
+      if(TEAMS.indexOf("Brazil") >= 0) teamA.value = "Brazil";
+      if(TEAMS.indexOf("Argentina") >= 0) teamB.value = "Argentina";
+      syncNames();
+      // Toggles default OFF: do not fetch squads — the prediction is guided
+      // only by the model's data weights until the user opts in per side.
+    }).catch(function(){
+      showErr("No se pudo cargar la lista de equipos. ¿El servidor está activo?");
+    });
+  }
+
+  // ---------- live label syncing ----------
+  function nameA(){ return teamA.value.trim() || "Equipo A"; }
+  function nameB(){ return teamB.value.trim() || "Equipo B"; }
+  function syncNames(){
+    var a = nameA(), b = nameB();
+    $("nmA").textContent = a; $("nmB").textContent = b;
+    var btns = document.querySelectorAll("#hostSeg button");
+    btns[1].querySelector(".lbl").textContent = a + " de local";
+    btns[2].querySelector(".lbl").textContent = b + " de local";
+    $("mktLabHome").textContent = a;
+    $("mktLabAway").textContent = b;
+  }
+
+  // ---------- over/under odds labels follow the chosen line ----------
+  function syncOuLabels(){
+    var ln = ouLine.value;
+    $("mktLabOver").textContent = "Over " + ln;
+    $("mktLabUnder").textContent = "Under " + ln;
+  }
+
+  // ---------- market odds gating ----------
+  // Returns {home,draw,away} floats only when all three inputs are valid
+  // numbers > 1.0; otherwise null. Never throws on empty/partial input.
+  function readMarketOdds(){
+    var h = parseFloat(mktHome.value);
+    var d = parseFloat(mktDraw.value);
+    var a = parseFloat(mktAway.value);
+    if(!isFinite(h) || !isFinite(d) || !isFinite(a)) return null;
+    if(h <= 1.0 || d <= 1.0 || a <= 1.0) return null;
+    return { home:h, draw:d, away:a };
+  }
+  // Over/Under: needs both over & under > 1.0. Line comes from the dropdown.
+  function readMarketOU(){
+    var o = parseFloat(mktOver.value);
+    var u = parseFloat(mktUnder.value);
+    if(!isFinite(o) || !isFinite(u) || o <= 1.0 || u <= 1.0) return null;
+    var line = parseFloat(ouLine.value);
+    if(!isFinite(line)) line = 2.5;
+    return { line:line, over:o, under:u };
+  }
+  // BTTS: needs both yes & no > 1.0.
+  function readMarketBTTS(){
+    var y = parseFloat(mktBttsYes.value);
+    var n = parseFloat(mktBttsNo.value);
+    if(!isFinite(y) || !isFinite(n) || y <= 1.0 || n <= 1.0) return null;
+    return { yes:y, no:n };
+  }
+
+  function syncSlider(input, out){
+    var v = parseFloat(input.value);
+    var s = (v>=0?"+":"") + v.toFixed(2);
+    out.textContent = s;
+    out.classList.toggle("neg", v < 0);
+  }
+
+  // ---------- host segmented control ----------
+  document.querySelectorAll("#hostSeg button").forEach(function(b){
+    b.addEventListener("click", function(){
+      document.querySelectorAll("#hostSeg button").forEach(function(x){ x.classList.remove("on"); });
+      b.classList.add("on");
+      hostMode = b.getAttribute("data-host");
+    });
+  });
+
+  // ---------- errors ----------
+  function showErr(msg){ errBox.textContent = msg; errBox.classList.add("show"); }
+  function clearErr(){ errBox.classList.remove("show"); errBox.textContent=""; }
+
+  // ---------- absent-players checklist ----------
+  function absEls(side){
+    return side === "a"
+      ? { lab:$("absLabA"), body:$("absBodyA"), red:$("aredA"), input:teamA }
+      : { lab:$("absLabB"), body:$("absBodyB"), red:$("aredB"), input:teamB };
+  }
+
+  function setAbsNote(side, msg){
+    var e = absEls(side);
+    var n = document.createElement("div");
+    n.className = "anote";
+    n.textContent = msg;
+    e.body.innerHTML = "";
+    e.body.appendChild(n);
+  }
+
+  // muted note shown when full-squad (plantel) data isn't available for a team
+  function prependNoSquadNote(side){
+    var e = absEls(side);
+    var n = document.createElement("div");
+    n.className = "anote";
+    n.textContent = "Sin plantel completo para esta selección: usá la lista de ausentes.";
+    e.body.insertBefore(n, e.body.firstChild);
+  }
+
+  // Render the checklist for a side from a list of [name, share] pairs.
+  // `noSquad` shows a muted note that full-squad data isn't available.
+  function renderScorers(side, list, noSquad){
+    var st = absent[side], e = absEls(side);
+    e.lab.textContent = "Jugadores ausentes · " + (st.team || "—");
+    if(!list || !list.length){
+      setAbsNote(side, "Sin datos de goleadores para esta selección.");
+      if(noSquad) prependNoSquadNote(side);
+      return;
+    }
+    e.body.innerHTML = "";
+    if(noSquad) prependNoSquadNote(side);
+    var listEl = document.createElement("div");
+    listEl.className = "alist";
+    list.forEach(function(pair){
+      var name = String(pair[0]);
+      var share = (typeof pair[1] === "number" && isFinite(pair[1])) ? pair[1] : 0;
+      var checked = !!st.out[name];
+      var row = document.createElement("label");
+      row.className = "arow" + (checked ? " out" : "");
+
+      var cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.checked = checked;
+
+      var pn = document.createElement("span");
+      pn.className = "pn";
+      pn.textContent = name; // accents / special chars safe via textContent
+
+      var ps = document.createElement("span");
+      ps.className = "ps";
+      ps.textContent = (share*100).toFixed(1) + "%";
+
+      cb.addEventListener("change", function(){
+        if(cb.checked) st.out[name] = true; else delete st.out[name];
+        row.classList.toggle("out", cb.checked);
+        debouncedRecompute();
+      });
+
+      row.appendChild(cb); row.appendChild(pn); row.appendChild(ps);
+      listEl.appendChild(row);
+    });
+    e.body.appendChild(listEl);
+    var note = document.createElement("div");
+    note.className = "anote";
+    note.textContent = "Palanca automática: marcá ausentes para reducir el ataque según su peso goleador. El slider es el ajuste manual.";
+    e.body.appendChild(note);
+  }
+
+  // Fetch scorers for a side (fallback when no full squad is available).
+  // `noSquad` shows a muted note that plantel data isn't available.
+  function refreshScorers(side, noSquad){
+    var st = absent[side], e = absEls(side);
+    var team = e.input.value.trim();
+    // only act for a known team; ignore partial/invalid strings
+    if(!team || (TEAMS.length && TEAMS.indexOf(team) < 0)){
+      if(st.team !== null){
+        st.team = null; st.out = {};
+        e.lab.textContent = "Jugadores ausentes";
+        setAbsRed(side, 1.0);
+        e.body.innerHTML = "";
+      }
+      return;
+    }
+    if(team === st.team){
+      // unchanged team: keep selection, but ensure the no-squad note is present
+      if(noSquad && !e.body.querySelector(".anote")) prependNoSquadNote(side);
+      return;
+    }
+    st.team = team; st.out = {};   // new team -> clear previous absences
+    setAbsRed(side, 1.0);
+    var token = ++st.token;
+    setAbsNote(side, "Cargando goleadores…");
+    fetch("/api/scorers?team=" + encodeURIComponent(team))
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(d){
+        if(token !== st.token) return; // a newer request superseded this one
+        renderScorers(side, (d && d.scorers) ? d.scorers : [], noSquad);
+      })
+      .catch(function(){
+        if(token !== st.token) return;
+        setAbsNote(side, "Sin datos de goleadores para esta selección.");
+        if(noSquad) prependNoSquadNote(side);
+      });
+  }
+
+  // attack-reduction readout near each team's panel
+  function setAbsRed(side, mult){
+    var e = absEls(side);
+    if(typeof mult !== "number" || !isFinite(mult) || mult >= 0.9995){
+      e.red.textContent = "completo";
+      e.red.classList.add("full");
+    } else {
+      var redPct = ((1 - mult) * 100).toFixed(1);
+      e.red.textContent = "Ataque ajustado: −" + redPct + "%";
+      e.red.classList.remove("full");
+    }
+  }
+
+  // ---------- squad / lineup picker ----------
+  var GROUPS = [
+    ["GK",  "Arqueros"],
+    ["DEF", "Defensas"],
+    ["MID", "Mediocampistas"],
+    ["FWD", "Delanteros"]
+  ];
+
+  function sqEls(side){
+    return side === "a"
+      ? { panel:$("squadA"), absent:$("absentA"), lab:$("sqLabA"),
+          count:$("sqCountA"), red:$("sqRedA"), body:$("sqBodyA"), input:teamA }
+      : { panel:$("squadB"), absent:$("absentB"), lab:$("sqLabB"),
+          count:$("sqCountB"), red:$("sqRedB"), body:$("sqBodyB"), input:teamB };
+  }
+
+  // toggle visibility: squad panel vs the scorers fallback (absent panel)
+  function showSquadPanel(side, on){
+    var e = sqEls(side);
+    e.panel.style.display = on ? "" : "none";
+    e.absent.style.display = on ? "none" : "";
+  }
+
+  function updateSquadCount(side){
+    var st = squad[side], e = sqEls(side);
+    var n = Object.keys(st.on).length;
+    e.count.textContent = n + " en cancha";
+    e.count.classList.toggle("bad", n !== 11);
+  }
+
+  function renderSquad(side){
+    var st = squad[side], e = sqEls(side);
+    e.lab.textContent = "Plantel · " + (st.team || "—");
+    e.body.innerHTML = "";
+
+    var listEl = document.createElement("div");
+    listEl.className = "slist";
+
+    GROUPS.forEach(function(g){
+      var key = g[0], title = g[1];
+      var members = st.players.filter(function(p){ return p.group === key; });
+      if(!members.length) return;
+      var hd = document.createElement("div");
+      hd.className = "sgrp";
+      hd.textContent = title;
+      listEl.appendChild(hd);
+
+      members.forEach(function(p){
+        var name = String(p.name);
+        var on = !!st.on[name];
+        var row = document.createElement("label");
+        row.className = "srow" + (on ? " on" : "");
+
+        var cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.checked = on;
+
+        var pn = document.createElement("span");
+        pn.className = "pn";
+        pn.textContent = name; // accents safe via textContent
+
+        var pos = document.createElement("span");
+        pos.className = "pos";
+        pos.textContent = p.position ? String(p.position) : "";
+
+        var pv = document.createElement("span");
+        pv.className = "pv";
+        pv.textContent = fmtEur(p.value_eur);
+
+        cb.addEventListener("change", function(){
+          if(cb.checked) st.on[name] = true; else delete st.on[name];
+          row.classList.toggle("on", cb.checked);
+          updateSquadCount(side);
+          debouncedRecompute();
+        });
+
+        row.appendChild(cb); row.appendChild(pn);
+        row.appendChild(pos); row.appendChild(pv);
+        listEl.appendChild(row);
+      });
+    });
+
+    e.body.appendChild(listEl);
+    var note = document.createElement("div");
+    note.className = "snote";
+    note.textContent = "Marcá quiénes están en cancha. Cambiá por lesiones o sustituciones y se recalcula. El slider sigue como ajuste manual.";
+    e.body.appendChild(note);
+    updateSquadCount(side);
+  }
+
+  // lineup-strength readout in the squad header (after a prediction)
+  function setLineupRed(side, ls){
+    var e = sqEls(side);
+    if(!ls || typeof ls.ratio !== "number" || typeof ls.delta !== "number"){
+      e.red.textContent = "once completo";
+      e.red.classList.add("full");
+      return;
+    }
+    var ratio = ls.ratio, delta = ls.delta;
+    if(ratio >= 0.9995 && Math.abs(delta) < 0.0005){
+      e.red.textContent = "once completo";
+      e.red.classList.add("full");
+      return;
+    }
+    var talent = (ratio * 100).toFixed(1);
+    var eff = (Math.exp(delta) - 1) * 100;
+    var sign = eff >= 0 ? "+" : "−";
+    e.red.textContent = "Once al " + talent + "% del mejor · fuerza " + sign + Math.abs(eff).toFixed(1) + "%";
+    e.red.classList.toggle("full", Math.abs(eff) < 0.05);
+  }
+
+  // Fetch the squad for a side. On success -> squad panel; on null/empty/error
+  // -> fall back to the scorers checklist for that side.
+  function refreshSide(side){
+    if(!lineupEnabled[side]) return; // OFF: guided only by model weights
+    var st = squad[side], e = sqEls(side);
+    var team = e.input.value.trim();
+
+    // invalid / unknown / empty team: reset both panels, use scorers fallback
+    if(!team || (TEAMS.length && TEAMS.indexOf(team) < 0)){
+      if(st.team !== null){
+        st.team = null; st.active = false; st.players = []; st.on = {};
+        e.body.innerHTML = "";
+        setLineupRed(side, null);
+      }
+      showSquadPanel(side, false);
+      refreshScorers(side);
+      return;
+    }
+    if(team === st.team) return; // unchanged
+
+    // new team -> clear previous squad/lineup state for this side
+    st.team = team; st.active = false; st.players = []; st.on = {};
+    setLineupRed(side, null);
+    var token = ++st.token;
+
+    fetch("/api/squad?team=" + encodeURIComponent(team))
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(d){
+        if(token !== st.token) return; // superseded by a newer request
+        var players = (d && d.players) ? d.players : [];
+        if(d && d.source === "transfermarkt" && players.length){
+          st.active = true;
+          st.players = players;
+          // default XI: top 11 by value (players already come sorted desc)
+          var byVal = players.slice().sort(function(x,y){
+            return (y.value_eur||0) - (x.value_eur||0); });
+          st.on = {};
+          byVal.slice(0, 11).forEach(function(p){ st.on[String(p.name)] = true; });
+          // clear stale scorers-absentee state so predict() doesn't send both
+          // lineup_* and a stale out_* for this side (double-penalty).
+          // Also reset st.team so refreshScorers reloads cleanly if user switches back.
+          absent[side].out = {};
+          absent[side].team = null;
+          showSquadPanel(side, true);
+          renderSquad(side);
+        } else {
+          // no full-squad data -> scorers fallback with a muted note
+          st.active = false;
+          showSquadPanel(side, false);
+          refreshScorers(side, true);
+        }
+      })
+      .catch(function(){
+        if(token !== st.token) return;
+        st.active = false;
+        showSquadPanel(side, false);
+        refreshScorers(side, true);
+      });
+  }
+
+  // Reset a side's squad + scorers state and hide both panels. Used when the
+  // toggle is turned OFF so predict() sends neither lineup_* nor out_* for it.
+  function clearSide(side){
+    var sq = squad[side], ab = absent[side], e = sqEls(side);
+    // bump tokens so any in-flight fetch for this side is ignored on return
+    sq.token++; ab.token++;
+    sq.team = null; sq.active = false; sq.players = []; sq.on = {};
+    ab.team = null; ab.out = {};
+    e.body.innerHTML = "";
+    absEls(side).body.innerHTML = "";
+    setLineupRed(side, null);
+    setAbsRed(side, 1.0);
+    e.absent.style.display = "none";
+    e.panel.style.display = "none";
+  }
+
+  // Toggle handler: opt in/out of per-player adjustment for one side.
+  function setLineupEnabled(side, on){
+    lineupEnabled[side] = on;
+    if(on){
+      // run the existing flow: fetch squad -> picker (best XI) or scorers fallback
+      refreshSide(side);
+    } else {
+      clearSide(side);
+    }
+    debouncedRecompute();
+  }
+
+  // ---------- main predict ----------
+  function predict(){
+    clearErr();
+    var a = nameA(), b = nameB();
+    if(!teamA.value.trim() || !teamB.value.trim()){
+      showErr("Elegí ambos equipos antes de calcular."); return;
+    }
+    if(teamA.value.trim() === teamB.value.trim()){
+      showErr("Los dos equipos deben ser distintos."); return;
+    }
+    var host = "none";
+    if(hostMode === "a") host = teamA.value.trim();
+    else if(hostMode === "b") host = teamB.value.trim();
+
+    var payload = {
+      team_a: teamA.value.trim(),
+      team_b: teamB.value.trim(),
+      host: host,
+      adj_a: parseFloat(adjA.value),
+      adj_b: parseFloat(adjB.value),
+      lines: [0.5, 1.5, 2.5, 3.5]
+    };
+    // Per-player adjustment is opt-in per side. When a side's toggle is OFF we
+    // omit lineup_* and out_* entirely so the backend applies no adjustment and
+    // the prediction is guided purely by the model's data-driven weights.
+    // When ON: send the on-pitch XI as lineup_* (squad panel) or the absentees
+    // as out_* (scorers fallback). The manual strength slider (adj_*) is always
+    // sent regardless of the toggle.
+    if(lineupEnabled.a){
+      if(squad.a.active) payload.lineup_a = Object.keys(squad.a.on);
+      else payload.out_a = Object.keys(absent.a.out);
+    }
+    if(lineupEnabled.b){
+      if(squad.b.active) payload.lineup_b = Object.keys(squad.b.on);
+      else payload.out_b = Object.keys(absent.b.out);
+    }
+
+    // Optional bookmaker odds for value detection. Each market is sent only
+    // when its required odds are all valid decimal numbers > 1.0.
+    var mkt = readMarketOdds();
+    if(mkt) payload.market_1x2 = mkt;
+    var ou = readMarketOU();
+    if(ou) payload.market_ou = ou;
+    var btts = readMarketBTTS();
+    if(btts) payload.market_btts = btts;
+
+    setLoading(true);
+    fetch("/api/predict", {
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body: JSON.stringify(payload)
+    }).then(function(r){
+      // tolerate non-standard JSON tokens (Infinity) by parsing text
+      return r.text().then(function(txt){
+        var data;
+        try {
+          data = JSON.parse(txt);
+        } catch(e){
+          try { data = JSON.parse(txt.replace(/\bInfinity\b/g, "1e999").replace(/\bNaN\b/g, "null")); }
+          catch(e2){ data = null; }
+        }
+        return { ok: r.ok, status: r.status, data: data };
+      });
+    }).then(function(res){
+      setLoading(false);
+      if(!res.ok || !res.data){
+        var m = (res.data && res.data.error) ? res.data.error : ("Error del servidor ("+res.status+").");
+        showErr(m); return;
+      }
+      render(res.data);
+    }).catch(function(){
+      setLoading(false);
+      showErr("No se pudo conectar con el motor de cálculo. Reintentá en unos segundos.");
+    });
+  }
+
+  function setLoading(on){
+    goBtn.classList.toggle("loading", on);
+    goBtn.disabled = on;
+    $("goTxt").textContent = on ? "Calculando…" : "Calcular probabilidades";
+  }
+
+  // ---------- render ----------
+  function render(d){
+    var a = d.team_a, b = d.team_b;
+    // reveal + restart animations
+    $("empty").style.display = "none";
+    var out = $("out");
+    out.classList.add("show");
+    // re-trigger stagger
+    out.querySelectorAll(".block").forEach(function(el){
+      el.style.animation = "none"; void el.offsetWidth; el.style.animation = "";
+    });
+
+    // lambdas
+    $("lamNameA").textContent = a;
+    $("lamNameB").textContent = b;
+    $("lamA").textContent = num2(d.lambdas.home);
+    $("lamB").textContent = num2(d.lambdas.away);
+
+    // applied attack reduction (from absent players) — only for sides opted in
+    // and showing the scorers fallback (squad panel uses lineup strength instead)
+    var am = d.attack_mult || {};
+    if(lineupEnabled.a && !squad.a.active) setAbsRed("a", typeof am.a === "number" ? am.a : 1.0);
+    if(lineupEnabled.b && !squad.b.active) setAbsRed("b", typeof am.b === "number" ? am.b : 1.0);
+
+    // lineup strength readout (from on-pitch XI) for sides with a squad panel
+    var ls = d.lineup_strength || {};
+    if(lineupEnabled.a && squad.a.active) setLineupRed("a", ls.a);
+    if(lineupEnabled.b && squad.b.active) setLineupRed("b", ls.b);
+
+    // 1x2  (bracket access — key starts with a digit)
+    var r = d["1x2"];
+    $("capHome").textContent = "Gana " + a;
+    $("capAway").textContent = "Gana " + b;
+    $("pHome").textContent = pctInt(r.home);
+    $("pDraw").textContent = pctInt(r.draw);
+    $("pAway").textContent = pctInt(r.away);
+
+    var fair = d.odds_1x2.fair;
+    $("ofHome").innerHTML = odd(fair.home);
+    $("ofDraw").innerHTML = odd(fair.draw);
+    $("ofAway").innerHTML = odd(fair.away);
+
+    // highlight leading outcome
+    var lead = Math.max(r.home, r.draw, r.away);
+    $("cHome").classList.toggle("lead", r.home === lead);
+    $("cDraw").classList.toggle("lead", r.draw === lead);
+    $("cAway").classList.toggle("lead", r.away === lead);
+
+    // value tool (additive — only for markets whose odds were sent)
+    renderValue(d.value, a, b);
+
+    // double chance
+    var dc = d.double_chance;
+    $("dcLab1").textContent = "1X · " + a + " o empate";
+    $("dcLab3").textContent = "X2 · empate o " + b;
+    $("dc1X").textContent = pct(dc["1X"]);
+    $("dc12").textContent = pct(dc["12"]);
+    $("dcX2").textContent = pct(dc["X2"]);
+
+    // btts
+    $("bYes").textContent = pct(d.btts.yes);
+    $("bNo").textContent = pct(d.btts.no);
+
+    // over/under
+    renderOU(d.over_under);
+
+    // team totals (goles por equipo) · exact total · odd/even
+    renderTeamTotals(d.team_totals, a, b);
+    renderExactTotal(d.exact_total);
+    renderOddEven(d.odd_even);
+
+    // correct scores
+    renderScores(d.correct_scores);
+
+    // matrix
+    $("mxRowTeam").textContent = a;
+    $("mxColTeam").textContent = b;
+    renderMatrix(d.matrix, d.max_goals, a, b);
+  }
+
+  // ---------- value tool: ¿conviene apostar? ----------
+  // v = d.value (may be undefined). Renders one row per outcome whose odds were
+  // sent. Sorts best positive edge first; highlights the single best +EV bet.
+  function renderValue(v, a, b){
+    var block = $("mktBlock");
+    var wrap = $("valueRows");
+    var note = $("valueNote");
+    wrap.innerHTML = "";
+    note.textContent = "";
+
+    // collect outcomes from each market block that came back
+    var items = [];
+    if(v && v["1x2"]){
+      var x = v["1x2"];
+      if(x.home) items.push({ label:a, mkt:"1X2", v:x.home });
+      if(x.draw) items.push({ label:"Empate", mkt:"1X2", v:x.draw });
+      if(x.away) items.push({ label:b, mkt:"1X2", v:x.away });
+    }
+    if(v && v.ou){
+      var ln = (typeof v.ou.line === "number" && isFinite(v.ou.line)) ? v.ou.line : 2.5;
+      if(v.ou.over) items.push({ label:"Over " + ln, mkt:"O/U", v:v.ou.over });
+      if(v.ou.under) items.push({ label:"Under " + ln, mkt:"O/U", v:v.ou.under });
+    }
+    if(v && v.btts){
+      if(v.btts.yes) items.push({ label:"Ambos marcan: Sí", mkt:"BTTS", v:v.btts.yes });
+      if(v.btts.no) items.push({ label:"Ambos marcan: No", mkt:"BTTS", v:v.btts.no });
+    }
+
+    if(!items.length){
+      block.style.display = "none";
+      return;
+    }
+    block.style.display = "";
+
+    function edgeOf(it){
+      var e = it.v.edge_pct;
+      return (typeof e === "number" && isFinite(e)) ? e : -1e9;
+    }
+    // best value first (highest edge); negatives fall to the bottom
+    items.sort(function(p, q){ return edgeOf(q) - edgeOf(p); });
+
+    // single best +EV bet gets the standout highlight
+    var bestIdx = -1;
+    items.forEach(function(it, i){
+      if(it.v.is_value && edgeOf(it) > 0 && bestIdx < 0) bestIdx = i;
+    });
+
+    var anyValue = items.some(function(it){ return !!it.v.is_value; });
+
+    var useHalf = halfKelly.checked;
+    var bank = parseFloat(bankroll.value);
+    var haveBank = isFinite(bank) && bank > 0;
+
+    items.forEach(function(it, i){
+      var d = it.v;
+      var edge = (typeof d.edge_pct === "number" && isFinite(d.edge_pct)) ? d.edge_pct : 0;
+      var pos = edge >= 0;
+      var isVal = !!d.is_value;
+
+      var row = document.createElement("div");
+      row.className = "vrow" + (i === bestIdx ? " best" : "");
+
+      // outcome name + market tag
+      var cName = document.createElement("div");
+      cName.className = "vc";
+      var nm = document.createElement("div");
+      nm.className = "vname";
+      nm.textContent = it.label; // team names / labels safe via textContent
+      var sub = document.createElement("span");
+      sub.className = "vmkt";
+      sub.textContent = it.mkt;
+      nm.appendChild(sub);
+      cName.appendChild(nm);
+
+      // prob modelo
+      var cProb = document.createElement("div");
+      cProb.className = "vc";
+      cProb.innerHTML = "<span class=\"vk\">Prob modelo</span>";
+      var vProb = document.createElement("div");
+      vProb.className = "vv";
+      vProb.textContent = pct(d.prob) + "%";
+      cProb.appendChild(vProb);
+
+      // cuota justa
+      var cFair = document.createElement("div");
+      cFair.className = "vc";
+      cFair.innerHTML = "<span class=\"vk\">Cuota justa</span>";
+      var vFair = document.createElement("div");
+      vFair.className = "vv";
+      vFair.innerHTML = odd(d.fair_odds);
+      cFair.appendChild(vFair);
+
+      // cuota ofrecida
+      var cOff = document.createElement("div");
+      cOff.className = "vc";
+      cOff.innerHTML = "<span class=\"vk\">Cuota ofrecida</span>";
+      var vOff = document.createElement("div");
+      vOff.className = "vv";
+      vOff.innerHTML = odd(d.offered);
+      cOff.appendChild(vOff);
+
+      // edge + veredicto
+      var cEdge = document.createElement("div");
+      cEdge.className = "vc";
+      cEdge.innerHTML = "<span class=\"vk\">Edge</span>";
+      var vEdge = document.createElement("div");
+      vEdge.className = "vedge " + (pos ? "pos" : "neg");
+      vEdge.textContent = (pos ? "+" : "−") + Math.abs(edge).toFixed(1) + " %";
+      cEdge.appendChild(vEdge);
+      var pill = document.createElement("span");
+      pill.className = "pill " + (isVal ? "go" : "pass");
+      pill.textContent = isVal ? "✅ VALOR" : "✗ paso";
+      pill.style.marginTop = "6px";
+      pill.style.display = "inline-block";
+      cEdge.appendChild(pill);
+
+      // stake (fraction + optional money)
+      var frac = useHalf ? d.half_kelly : d.kelly;
+      if(typeof frac !== "number" || !isFinite(frac) || frac < 0) frac = 0;
+      var cStake = document.createElement("div");
+      cStake.className = "vc";
+      cStake.innerHTML = "<span class=\"vk\">Apostar (" + (useHalf ? "½ Kelly" : "Kelly") + ")</span>";
+      var vStake = document.createElement("div");
+      vStake.className = "vstake";
+      vStake.textContent = (frac * 100).toFixed(1) + "% del bankroll";
+      if(haveBank){
+        var money = document.createElement("span");
+        money.className = "money";
+        var amt = Math.max(0, frac * bank);
+        money.textContent = "S/ " + amt.toFixed(amt >= 100 ? 0 : 2);
+        vStake.appendChild(money);
+      }
+      cStake.appendChild(vStake);
+
+      row.appendChild(cName); row.appendChild(cProb); row.appendChild(cFair);
+      row.appendChild(cOff); row.appendChild(cEdge); row.appendChild(cStake);
+      wrap.appendChild(row);
+    });
+
+    if(!anyValue){
+      note.textContent = "Ninguna cuota ofrece valor ahora mismo — mejor pasar.";
+    } else {
+      note.textContent = useHalf
+        ? "Stake en media Kelly (recomendado). El edge es el valor esperado por unidad apostada."
+        : "Stake en Kelly completo (más agresivo). El edge es el valor esperado por unidad apostada.";
+    }
+  }
+
+  function renderOU(ou){
+    // ou is keyed by string line, e.g. "0.5","1.5","2.5","3.5"
+    var keys = Object.keys(ou).sort(function(x,y){ return parseFloat(x)-parseFloat(y); });
+    var anyPush = keys.some(function(k){ return (ou[k].push||0) > 0; });
+    $("ouPushHd").style.display = anyPush ? "" : "none";
+    var rows = keys.map(function(k){
+      var o = ou[k];
+      var ovW = Math.round((o.over||0)*100);
+      var unW = Math.round((o.under||0)*100);
+      var pushCell = anyPush ? ("<td>"+pct(o.push)+"%</td>") : "";
+      return "<tr>"+
+        "<td>"+esc(o.line !== undefined ? o.line : k)+"</td>"+
+        "<td class=\"barcell\"><span class=\"b\" style=\"width:"+ovW+"%\"></span><span>"+pct(o.over)+"%</span></td>"+
+        "<td class=\"barcell\"><span class=\"b\" style=\"width:"+unW+"%\"></span><span>"+pct(o.under)+"%</span></td>"+
+        pushCell+
+      "</tr>";
+    }).join("");
+    $("ouBody").innerHTML = rows;
+  }
+
+  // ---------- goles por equipo (team totals) ----------
+  // tt = d.team_totals = { home:{"0.5":{line,over,under,push},...}, away:{...} }
+  // home -> team_a (a), away -> team_b (b)
+  function renderTeamSide(tt, bodyId, pushHd){
+    if(!tt){ $(bodyId).innerHTML = ""; return; }
+    var keys = Object.keys(tt).sort(function(x,y){ return parseFloat(x)-parseFloat(y); });
+    var anyPush = keys.some(function(k){ return (tt[k].push||0) > 0; });
+    pushHd.style.display = anyPush ? "" : "none";
+    var rows = keys.map(function(k){
+      var o = tt[k];
+      var ovW = Math.round((o.over||0)*100);
+      var unW = Math.round((o.under||0)*100);
+      var pushCell = anyPush ? ("<td>"+pct(o.push)+"%</td>") : "";
+      return "<tr>"+
+        "<td>"+esc(o.line !== undefined ? o.line : k)+"</td>"+
+        "<td class=\"barcell\"><span class=\"b\" style=\"width:"+ovW+"%\"></span><span>"+pct(o.over)+"%</span></td>"+
+        "<td class=\"barcell\"><span class=\"b\" style=\"width:"+unW+"%\"></span><span>"+pct(o.under)+"%</span></td>"+
+        pushCell+
+      "</tr>";
+    }).join("");
+    $(bodyId).innerHTML = rows;
+  }
+  function renderTeamTotals(tt, a, b){
+    tt = tt || {};
+    $("ttNameA").textContent = a;
+    $("ttNameB").textContent = b;
+    var pushHds = document.querySelectorAll(".ttPushHd");
+    renderTeamSide(tt.home, "ttBodyA", pushHds[0]);
+    renderTeamSide(tt.away, "ttBodyB", pushHds[1]);
+  }
+
+  // ---------- cantidad de goles (exact total) ----------
+  // et = d.exact_total = {"0":..,"1":..,"2":..,"3":..,"4":..,"5+":..}
+  function renderExactTotal(et){
+    if(!et){ $("exactTotal").innerHTML = ""; return; }
+    var order = ["0","1","2","3","4","5+"];
+    var keys = order.filter(function(k){ return typeof et[k] === "number"; });
+    // include any unexpected extra keys, just in case
+    Object.keys(et).forEach(function(k){ if(keys.indexOf(k) < 0) keys.push(k); });
+    var max = 0, peakKey = null;
+    keys.forEach(function(k){ var v = et[k]; if(typeof v==="number" && isFinite(v) && v>max){ max=v; peakKey=k; } });
+    function label(k){
+      if(k === "5+") return "5+ goles";
+      if(k === "1") return "1 gol";
+      return k + " goles";
+    }
+    var html = keys.map(function(k){
+      var p = (typeof et[k]==="number" && isFinite(et[k])) ? et[k] : 0;
+      var w = max > 0 ? Math.round((p/max)*100) : 0;
+      var lead = (k === peakKey) ? " lead" : "";
+      return "<div class=\"row"+lead+"\">"+
+        "<div class=\"sc\">"+esc(label(k))+"</div>"+
+        "<div class=\"track\"><div class=\"fill\" style=\"width:"+w+"%\"></div></div>"+
+        "<div class=\"p\">"+pct(p)+"%</div>"+
+      "</div>";
+    }).join("");
+    $("exactTotal").innerHTML = html;
+  }
+
+  // ---------- goles par / impar ----------
+  function renderOddEven(oe){
+    oe = oe || {};
+    $("oeEven").textContent = pct(oe.even);
+    $("oeOdd").textContent = pct(oe.odd);
+  }
+
+  function renderScores(scores){
+    if(!scores || !scores.length){ $("scores").innerHTML=""; return; }
+    var max = scores[0][1] || 1;
+    var html = scores.map(function(pair){
+      var label = pair[0], p = pair[1];
+      var w = max > 0 ? Math.round((p/max)*100) : 0;
+      return "<div class=\"row\">"+
+        "<div class=\"sc\">"+esc(label)+"</div>"+
+        "<div class=\"track\"><div class=\"fill\" style=\"width:"+w+"%\"></div></div>"+
+        "<div class=\"p\">"+pct(p)+"%</div>"+
+      "</div>";
+    }).join("");
+    $("scores").innerHTML = html;
+  }
+
+  function renderMatrix(matrix, maxGoals, a, b){
+    var n = matrix.length;
+    // find peak prob
+    var peakI=0, peakJ=0, peak=-1, maxP=0;
+    for(var i=0;i<n;i++){ for(var j=0;j<matrix[i].length;j++){
+      var v = matrix[i][j];
+      if(v>maxP) maxP=v;
+      if(v>peak){ peak=v; peakI=i; peakJ=j; }
+    }}
+    var html = "<table class=\"mx\"><thead><tr><th class=\"corner\"></th>";
+    for(var c=0;c<n;c++){ html += "<th>"+c+"</th>"; }
+    html += "</tr></thead><tbody>";
+    for(var ri=0; ri<n; ri++){
+      html += "<tr><th class=\"rh\">"+ri+"</th>";
+      for(var cj=0; cj<matrix[ri].length; cj++){
+        var p = matrix[ri][cj];
+        // intensity relative to peak for visual range
+        var t = maxP>0 ? (p/maxP) : 0;
+        // gamma curve so mid values are visible
+        var alpha = Math.pow(t, 0.55) * 0.92;
+        var bg = "rgba("+ "212,255,79" +","+alpha.toFixed(3)+")";
+        var cls = "cell";
+        var show = p >= 0.005;
+        if(!show) cls += " dim";
+        if(ri===peakI && cj===peakJ) cls += " peak";
+        var txt = (p*100).toFixed(1);
+        html += "<td class=\""+cls+"\" style=\"background:"+bg+"\" "+
+                "data-a=\""+ri+"\" data-b=\""+cj+"\" data-p=\""+(p*100).toFixed(2)+"\">"+
+                txt+"</td>";
+      }
+      html += "</tr>";
+    }
+    html += "</tbody></table>";
+    $("mxTable").innerHTML = html;
+
+    // tooltip wiring
+    var tip = $("tip");
+    var cells = $("mxTable").querySelectorAll("td.cell");
+    cells.forEach(function(cell){
+      cell.addEventListener("mousemove", function(ev){
+        tip.innerHTML = "<span class=\"sc\">"+esc(a)+" "+cell.getAttribute("data-a")+
+          " — "+cell.getAttribute("data-b")+" "+esc(b)+"</span> · "+
+          cell.getAttribute("data-p")+"%";
+        tip.classList.add("show");
+        var pad=14;
+        var x = ev.clientX + pad, y = ev.clientY + pad;
+        if(x + tip.offsetWidth > window.innerWidth) x = ev.clientX - tip.offsetWidth - pad;
+        if(y + tip.offsetHeight > window.innerHeight) y = ev.clientY - tip.offsetHeight - pad;
+        tip.style.left = x+"px"; tip.style.top = y+"px";
+      });
+      cell.addEventListener("mouseleave", function(){ tip.classList.remove("show"); });
+    });
+  }
+
+  // ---------- debounced recompute on slider drag ----------
+  var debTimer=null;
+  function debouncedRecompute(){
+    if(!$("out").classList.contains("show")) return; // only after first compute
+    clearTimeout(debTimer);
+    debTimer = setTimeout(predict, 450);
+  }
+
+  // ---------- events ----------
+  goBtn.addEventListener("click", predict);
+  [teamA, teamB].forEach(function(el){ el.addEventListener("input", syncNames); });
+  // refresh scorer checklist when a (valid) team is chosen; "change" fires on
+  // datalist selection / blur, avoiding a fetch on every keystroke.
+  teamA.addEventListener("change", function(){ refreshSide("a"); });
+  teamB.addEventListener("change", function(){ refreshSide("b"); });
+  adjA.addEventListener("input", function(){ syncSlider(adjA, valA); debouncedRecompute(); });
+  adjB.addEventListener("input", function(){ syncSlider(adjB, valB); debouncedRecompute(); });
+  // bookmaker-odds inputs -> debounced recompute (each market gated on validity)
+  [mktHome, mktDraw, mktAway, mktOver, mktUnder, mktBttsYes, mktBttsNo, bankroll]
+    .forEach(function(el){ el.addEventListener("input", debouncedRecompute); });
+  ouLine.addEventListener("change", function(){ syncOuLabels(); debouncedRecompute(); });
+  halfKelly.addEventListener("change", debouncedRecompute);
+  // per-side opt-in toggles for the lineup/scorers adjustment
+  $("lineupA").addEventListener("change", function(){ setLineupEnabled("a", this.checked); });
+  $("lineupB").addEventListener("change", function(){ setLineupEnabled("b", this.checked); });
+
+  // ---------- data freshness + refresh ----------
+  var refreshInFlight = false;
+
+  function fmtMatches(n){
+    // Format integer with locale thousands separator, fallback to toLocaleString
+    if(typeof n !== "number" || !isFinite(n)) return "";
+    try { return n.toLocaleString("es-PE"); }
+    catch(e){ return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
+  }
+
+  function updateFreshnessUI(latestMatch, nMatches){
+    var txt = $("statusTxt");
+    if(!latestMatch){
+      txt.textContent = "datos: resultados internacionales";
+    } else {
+      var extra = (typeof nMatches === "number" && isFinite(nMatches))
+        ? " (" + fmtMatches(nMatches) + " partidos)"
+        : "";
+      txt.textContent = "datos: resultados internacionales · hasta " + latestMatch + extra;
+    }
+  }
+
+  function loadInfo(){
+    fetch("/api/info")
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(d){
+        if(!d) return;
+        updateFreshnessUI(d.latest_match, d.n_matches);
+      })
+      .catch(function(){
+        // silently leave the "datos: cargando…" text as a neutral fallback
+        var txt = $("statusTxt");
+        txt.textContent = "datos: resultados internacionales";
+      });
+  }
+
+  function doRefresh(){
+    if(refreshInFlight) return;
+    refreshInFlight = true;
+
+    var btn = $("btnRefresh");
+    var note = $("refreshNote");
+    var errEl = $("refreshErr");
+    var dot = $("statusDot");
+
+    btn.disabled = true;
+    btn.textContent = "Actualizando… (~30s)";
+    note.textContent = "Descargando datos y recalculando el modelo, por favor esperá…";
+    note.style.display = "";
+    errEl.style.display = "none";
+
+    fetch("/api/refresh", { method:"POST" })
+      .then(function(r){
+        return r.json().then(function(d){ return { ok: r.ok, data: d }; });
+      })
+      .then(function(res){
+        refreshInFlight = false;
+        btn.disabled = false;
+        btn.textContent = "↻ Actualizar datos";
+        note.style.display = "none";
+
+        if(!res.ok || !res.data || !res.data.refreshed){
+          var msg = (res.data && res.data.error) ? res.data.error : "Error desconocido";
+          errEl.textContent = "No se pudo actualizar (" + msg + ") — intenta de nuevo";
+          errEl.style.display = "";
+          return;
+        }
+
+        // update freshness line
+        updateFreshnessUI(res.data.latest_match, res.data.n_matches);
+
+        // flash the status dot
+        dot.classList.remove("flash");
+        void dot.offsetWidth; // reflow to restart animation
+        dot.classList.add("flash");
+        setTimeout(function(){ dot.classList.remove("flash"); }, 2000);
+
+        // if a prediction is shown, re-run it automatically
+        if($("out").classList.contains("show")){
+          predict();
+        }
+      })
+      .catch(function(){
+        refreshInFlight = false;
+        btn.disabled = false;
+        btn.textContent = "↻ Actualizar datos";
+        note.style.display = "none";
+        errEl.textContent = "No se pudo actualizar (error de red) — intenta de nuevo";
+        errEl.style.display = "";
+      });
+  }
+
+  $("btnRefresh").addEventListener("click", doRefresh);
+
+  // ---------- init ----------
+  syncSlider(adjA, valA); syncSlider(adjB, valB); syncOuLabels();
+  loadTeams();
+  loadInfo();
+})();
+</script>
+</body>
+</html>

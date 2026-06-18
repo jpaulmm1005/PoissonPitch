@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "predictor-mundial-2026"
+version = "0.1.0"
+description = "Predictor de probabilidades y cuotas para partidos de selecciones (Mundial 2026)"
+requires-python = ">=3.11"
+dependencies = [
+    "pandas>=2.0",
+    "numpy>=1.24",
+    "scipy>=1.10",
+    "statsmodels>=0.14",
+    "requests>=2.31",
+    "beautifulsoup4>=4.12",
+    "lxml>=5.0",
+    "flask>=3.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7.4"]
+
+[project.scripts]
+predictor = "predictor.cli.main:main"
+predictor-web = "predictor.web.server:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
